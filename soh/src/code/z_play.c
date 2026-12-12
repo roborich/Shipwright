@@ -394,6 +394,9 @@ void Play_Init(GameState* thisx) {
     u8 baseSceneLayer;
     s32 pad[2];
 
+    // SOH [Unbound] Play_Destroy frees the collider tables, also when Play_Init returns before setting them up
+    memset(&play->colChkCtx, 0, sizeof(play->colChkCtx));
+
     enableBetaQuest();
 
     // Properly initialize the frame counter so it doesn't use garbage data

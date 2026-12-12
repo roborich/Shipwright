@@ -693,6 +693,7 @@ Limits lifted relative to vanilla (the format imposes none of these):
 | Mesh entries per room | 255 (type 2: 64 drawn) | type 0 unbounded; type 2 ≤ 1 024; type-1 images ≤ 255 |
 | Collision vertices / polygons | 8 191 / 32 767 | 2²⁹ / unbounded |
 | Dyna (moving-collision) actors, polys, verts | 50 / 512 / 512 | unbounded |
+| Actor colliders per frame (attack / hurtbox / push) | 50 / 60 / 50; the rest are dropped | unbounded |
 | Exits, cameras per scene (surface-type fields) | 31 / 255 | unbounded |
 | Light settings per setup | 31 (surface field) | 255 |
 | Water-box room | ≤ 63 | any room |

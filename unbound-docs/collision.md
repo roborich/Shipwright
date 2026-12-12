@@ -1,7 +1,8 @@
 # Unbound: collision geometry
 
-Removes every fixed cap on scene (static) collision and relaxes the actor (dyna) collision
-caps, so a Prelude-built scene can carry arbitrarily large collision. The on-disk form
+Removes every fixed cap on scene (static) collision, on actor (dyna) collision and on the
+per-frame actor collider lists, so a Prelude-built scene can carry arbitrarily large collision
+and any number of colliding actors. The on-disk form
 (`collision.json`, `collision.bin`, the unpacked surface-type and water-box fields) is defined in [`SPEC.md`](./SPEC.md) §4.4 and §8; this file covers the engine side.
 Overview and rationale in [`README.md`](./README.md).
 
@@ -16,6 +17,7 @@ All in `soh/include/z64bgcheck.h` and `soh/src/code/z_bgcheck.c`:
 | Node table | `BgCheck_Allocate` derives the node count from an N64 byte budget (`0x1CC00`, or one of eight hardcoded per-scene values, or `0xF000` for "spot" scenes), doubled by an existing SoH workaround. Overflow is `LOG_HUNGUP_THREAD` / `assert`. |
 | Arena | Everything is carved from the play-state bump arena (`THA_AllocEndAlign`, ~3.8 MB total for the whole gamestate, `z_play.c` `GameState_Realloc`). |
 | Dyna | `polyListMax`/`vtxListMax` 512 (×2 SoH), `polyNodesMax` 1 000; exceeding them is a fatal assert. |
+| Collider lists | `CollisionCheckContext` holds fixed arrays of 50 AT, 60 AC and 50 OC colliders (`z64collision_check.h`). A `CollisionCheck_Set*` past the cap is dropped with only a debug print, so in a busy scene the actors that update last lose their pushes, hurtboxes or attacks — an `Obj_Bombiwa` boulder becomes walk-through. |
 | Packed surface words | `SurfaceType.data[2]` and `WaterBox.properties` are bit fields: 8-bit camera, 5-bit exit, 5-bit light setting, 6-bit water-box room. |
 
 ## What changes
@@ -127,6 +129,23 @@ exhaustion like the arena was).
 
 Memory impact on vanilla scenes: negligible (a few hundred KB moved from the arena to the heap).
 
+### Actor colliders (`z_collision_check.c`)
+
+- `colAT`/`colAC`/`colOC` are heap tables of `col*Max` slots. `CollisionCheck_Append` allocates
+  each at `COLLISION_CHECK_LIST_INITIAL` (64) on first use and doubles it when full, so a
+  `CollisionCheck_Set*` never drops a collider. `colATCount` is `s32` like the other two.
+- `realloc` is safe because nothing holds a slot pointer across a `Set*` call: the check loops
+  (`CollisionCheck_AT`/`OC`/`Damage`) run after every actor has registered and never register.
+- `CollisionCheck_ClearContext` only resets the counts; every reader stops at the count.
+  `CollisionCheck_DestroyContext` frees the tables. `Play_Init` zeroes the context first, because
+  its invalid-entrance exit reaches `Play_Destroy` before `CollisionCheck_InitContext` runs.
+- `CollisionCheck_SetOC_SAC` wrote `colAT` in vanilla (a decomp-noted bug, harmless while
+  OC ≤ AT in size). With separately sized tables it would write out of bounds, so it writes
+  `colOC`. The SAC functions have no callers.
+- Cost: OC is checked pairwise and AT against every AC, so collision time grows with the square
+  of the live collider count. Most pairs fail a flag test first. If a heavy scene shows it in a
+  profile, the next step is a broad phase (sort along one axis) before the pair loops.
+
 ## Not changed
 
 - `CollisionPoly.type` stays `u16` — 65 535 surface types per header, already ample.
@@ -135,7 +154,9 @@ Memory impact on vanilla scenes: negligible (a few hundred KB moved from the are
 ## Consumers touched
 
 - `soh/src/code/z_bgcheck.c` — all of the above.
-- `soh/src/code/z_play.c` — `BgCheck_Free` in `Play_Destroy`.
+- `soh/src/code/z_play.c` — `BgCheck_Free` in `Play_Destroy`; zeroes `colChkCtx` in `Play_Init`.
+- `soh/src/code/z_collision_check.c`, `soh/include/z64.h`, `z64collision_check.h` — the collider
+  tables.
 - `soh/soh/resource/type/CollisionHeader.h`, `importer/CollisionHeaderFactory.cpp` — struct
   mirror + unpacking.
 - `soh/soh/Enhancements/debugger/colViewer.cpp` — reads `numPolygons` / vertex indices via the
@@ -157,3 +178,6 @@ Implemented on the `unbound` branch. See the README status table for build/verif
    walkable; scene transition back and forth shows no heap growth (`BgCheck_Free` works).
 4. Unpacked fields: a scene whose surface `exit` is 40 and `camera` 300 exits/cams correctly; a
    water box with `room: 70` and one with `notSwimmable: 1` behave (swim vs. ripple only).
+5. Colliders: a scene with well over 50 colliding actors (e.g. 80 `Obj_Bombiwa` boulders among
+   NPCs in Hyrule Field) — every boulder blocks the player and breaks to a bomb, and the
+   collision viewer draws every collider.

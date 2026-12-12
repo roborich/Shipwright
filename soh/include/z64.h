@@ -1101,17 +1101,22 @@ typedef struct {
     void* roomToLoad;
 } RoomContext; // size = 0x78
 
+// SOH [Unbound] colAT/colAC/colOC are heap tables of col*Max slots, grown by the CollisionCheck_Set* functions
+// and freed by CollisionCheck_DestroyContext; read them only up to col*Count.
 typedef struct {
-    /* 0x000 */ s16 colATCount;
-    /* 0x002 */ u16 sacFlags;
-    /* 0x004 */ Collider* colAT[COLLISION_CHECK_AT_MAX];
-    /* 0x0CC */ s32 colACCount;
-    /* 0x0D0 */ Collider* colAC[COLLISION_CHECK_AC_MAX];
-    /* 0x1C0 */ s32 colOCCount;
-    /* 0x1C4 */ Collider* colOC[COLLISION_CHECK_OC_MAX];
-    /* 0x28C */ s32 colLineCount;
-    /* 0x290 */ OcLine* colLine[COLLISION_CHECK_OC_LINE_MAX];
-} CollisionCheckContext; // size = 0x29C
+    s32 colATCount; // SOH [Unbound] widened from s16
+    u16 sacFlags;
+    Collider** colAT;
+    s32 colATMax;
+    s32 colACCount;
+    Collider** colAC;
+    s32 colACMax;
+    s32 colOCCount;
+    Collider** colOC;
+    s32 colOCMax;
+    s32 colLineCount;
+    OcLine* colLine[COLLISION_CHECK_OC_LINE_MAX];
+} CollisionCheckContext;
 
 typedef struct ListAlloc {
     /* 0x00 */ struct ListAlloc* prev;

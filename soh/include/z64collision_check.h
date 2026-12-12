@@ -1,9 +1,9 @@
 #ifndef Z_COLLISION_CHECK_H
 #define Z_COLLISION_CHECK_H
 
-#define COLLISION_CHECK_AT_MAX 50
-#define COLLISION_CHECK_AC_MAX 60
-#define COLLISION_CHECK_OC_MAX 50
+// SOH [Unbound] the AT/AC/OC lists are heap tables that start at this many slots and double when full
+// (vanilla capped them at 50/60/50 and silently dropped the rest).
+#define COLLISION_CHECK_LIST_INITIAL 64
 #define COLLISION_CHECK_OC_LINE_MAX 3
 
 // From z64.h

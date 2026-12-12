@@ -3,6 +3,7 @@
 #include "overlays/effects/ovl_Effect_Ss_HitMark/z_eff_ss_hitmark.h"
 #include "soh/Enhancements/game-interactor/GameInteractor.h"
 #include <assert.h>
+#include <stdlib.h>
 #include <libultraship/bridge/consolevariablebridge.h>
 
 typedef s32 (*ColChkResetFunc)(PlayState*, Collider*);
@@ -1040,32 +1041,47 @@ void CollisionCheck_InitContext(PlayState* play, CollisionCheckContext* colChkCt
 }
 
 void CollisionCheck_DestroyContext(PlayState* play, CollisionCheckContext* colChkCtx) {
+    // SOH [Unbound] release the heap tables CollisionCheck_Append grew
+    free(colChkCtx->colAT);
+    free(colChkCtx->colAC);
+    free(colChkCtx->colOC);
+    colChkCtx->colAT = colChkCtx->colAC = colChkCtx->colOC = NULL;
+    colChkCtx->colATMax = colChkCtx->colACMax = colChkCtx->colOCMax = 0;
+    colChkCtx->colATCount = colChkCtx->colACCount = colChkCtx->colOCCount = 0;
+}
+
+/**
+ * SOH [Unbound] Append a collider to one of the AT/AC/OC heap tables, doubling the table when it is full, and
+ * return its index. Nothing holds a pointer into these tables across a Set call (the check loops never register
+ * colliders), so realloc is safe. Running out of heap is fatal.
+ */
+static s32 CollisionCheck_Append(Collider*** list, s32* count, s32* max, Collider* collider) {
+    if (*count >= *max) {
+        s32 newMax = (*max > 0) ? *max * 2 : COLLISION_CHECK_LIST_INITIAL;
+        Collider** newList = realloc(*list, (size_t)newMax * sizeof(Collider*));
+
+        if (newList == NULL) {
+            LOG_HUNGUP_THREAD();
+        }
+        *list = newList;
+        *max = newMax;
+    }
+    (*list)[*count] = collider;
+    return (*count)++;
 }
 
 /**
  * Clears all collider lists in CollisionCheckContext when not in SAC mode.
  */
 void CollisionCheck_ClearContext(PlayState* play, CollisionCheckContext* colChkCtx) {
-    Collider** col;
     OcLine** line;
 
     if (!(colChkCtx->sacFlags & 1)) {
+        // SOH [Unbound] every reader stops at the count, so the AT/AC/OC slots are not cleared
         colChkCtx->colATCount = 0;
         colChkCtx->colACCount = 0;
         colChkCtx->colOCCount = 0;
         colChkCtx->colLineCount = 0;
-        for (col = colChkCtx->colAT; col < colChkCtx->colAT + COLLISION_CHECK_AT_MAX; col++) {
-            *col = NULL;
-        }
-
-        for (col = colChkCtx->colAC; col < colChkCtx->colAC + COLLISION_CHECK_AC_MAX; col++) {
-            *col = NULL;
-        }
-
-        for (col = colChkCtx->colOC; col < colChkCtx->colOC + COLLISION_CHECK_OC_MAX; col++) {
-            *col = NULL;
-        }
-
         for (line = colChkCtx->colLine; line < colChkCtx->colLine + COLLISION_CHECK_OC_LINE_MAX; line++) {
             *line = NULL;
         }
@@ -1174,8 +1190,6 @@ static ColChkResetFunc sATResetFuncs[] = {
  * The last argument takes a Collider, so pass collider.base rather than the raw collider.
  */
 s32 CollisionCheck_SetAT(PlayState* play, CollisionCheckContext* colChkCtx, Collider* collider) {
-    s32 index;
-
     if (GameInteractor_SecondCollisionUpdate()) {
         return -1;
     }
@@ -1188,17 +1202,11 @@ s32 CollisionCheck_SetAT(PlayState* play, CollisionCheckContext* colChkCtx, Coll
     if (collider->actor != NULL && collider->actor->update == NULL) {
         return -1;
     }
-    if (colChkCtx->colATCount >= COLLISION_CHECK_AT_MAX) {
-        // "Index exceeded and cannot add more"
-        osSyncPrintf("CollisionCheck_setAT():インデックスがオーバーして追加不能\n");
-        return -1;
-    }
     if (colChkCtx->sacFlags & 1) {
         return -1;
     }
-    index = colChkCtx->colATCount;
-    colChkCtx->colAT[colChkCtx->colATCount++] = collider;
-    return index;
+    // SOH [Unbound] grows instead of dropping the collider past vanilla's cap
+    return CollisionCheck_Append(&colChkCtx->colAT, &colChkCtx->colATCount, &colChkCtx->colATMax, collider);
 }
 
 /**
@@ -1229,13 +1237,7 @@ s32 CollisionCheck_SetAT_SAC(PlayState* play, CollisionCheckContext* colChkCtx, 
         }
         colChkCtx->colAT[index] = collider;
     } else {
-        if (!(colChkCtx->colATCount < COLLISION_CHECK_AT_MAX)) {
-            // "Index exceeded and cannot add more"
-            osSyncPrintf("CollisionCheck_setAT():インデックスがオーバーして追加不能\n");
-            return -1;
-        }
-        index = colChkCtx->colATCount;
-        colChkCtx->colAT[colChkCtx->colATCount++] = collider;
+        index = CollisionCheck_Append(&colChkCtx->colAT, &colChkCtx->colATCount, &colChkCtx->colATMax, collider);
     }
     return index;
 }
@@ -1252,8 +1254,6 @@ static ColChkResetFunc sACResetFuncs[] = {
  * The last argument takes a Collider, so pass collider.base rather than the raw collider.
  */
 s32 CollisionCheck_SetAC(PlayState* play, CollisionCheckContext* colChkCtx, Collider* collider) {
-    s32 index;
-
     if (GameInteractor_SecondCollisionUpdate()) {
         return -1;
     }
@@ -1266,17 +1266,11 @@ s32 CollisionCheck_SetAC(PlayState* play, CollisionCheckContext* colChkCtx, Coll
     if (collider->actor != NULL && collider->actor->update == NULL) {
         return -1;
     }
-    if (colChkCtx->colACCount >= COLLISION_CHECK_AC_MAX) {
-        // "Index exceeded and cannot add more"
-        osSyncPrintf("CollisionCheck_setAC():インデックスがオーバして追加不能\n");
-        return -1;
-    }
     if (colChkCtx->sacFlags & 1) {
         return -1;
     }
-    index = colChkCtx->colACCount;
-    colChkCtx->colAC[colChkCtx->colACCount++] = collider;
-    return index;
+    // SOH [Unbound] grows instead of dropping the collider past vanilla's cap
+    return CollisionCheck_Append(&colChkCtx->colAC, &colChkCtx->colACCount, &colChkCtx->colACMax, collider);
 }
 
 /**
@@ -1307,13 +1301,7 @@ s32 CollisionCheck_SetAC_SAC(PlayState* play, CollisionCheckContext* colChkCtx, 
         }
         colChkCtx->colAC[index] = collider;
     } else {
-        if (!(colChkCtx->colACCount < COLLISION_CHECK_AC_MAX)) {
-            // "Index exceeded and cannot add more"
-            osSyncPrintf("CollisionCheck_setAC():インデックスがオーバして追加不能\n");
-            return -1;
-        }
-        index = colChkCtx->colACCount;
-        colChkCtx->colAC[colChkCtx->colACCount++] = collider;
+        index = CollisionCheck_Append(&colChkCtx->colAC, &colChkCtx->colACCount, &colChkCtx->colACMax, collider);
     }
     return index;
 }
@@ -1330,8 +1318,6 @@ static ColChkResetFunc sOCResetFuncs[] = {
  * The last argument takes a Collider, so pass collider.base rather than the raw collider.
  */
 s32 CollisionCheck_SetOC(PlayState* play, CollisionCheckContext* colChkCtx, Collider* collider) {
-    s32 index;
-
     if (GameInteractor_SecondCollisionUpdate()) {
         return -1;
     }
@@ -1346,17 +1332,11 @@ s32 CollisionCheck_SetOC(PlayState* play, CollisionCheckContext* colChkCtx, Coll
     if (collider->actor != NULL && collider->actor->update == NULL) {
         return -1;
     }
-    if (colChkCtx->colOCCount >= COLLISION_CHECK_OC_MAX) {
-        // "Index exceeded and cannot add more"
-        osSyncPrintf("CollisionCheck_setOC():インデックスがオーバして追加不能\n");
-        return -1;
-    }
     if (colChkCtx->sacFlags & 1) {
         return -1;
     }
-    index = colChkCtx->colOCCount;
-    colChkCtx->colOC[colChkCtx->colOCCount++] = collider;
-    return index;
+    // SOH [Unbound] grows instead of dropping the collider past vanilla's cap
+    return CollisionCheck_Append(&colChkCtx->colOC, &colChkCtx->colOCCount, &colChkCtx->colOCMax, collider);
 }
 
 /**
@@ -1385,16 +1365,11 @@ s32 CollisionCheck_SetOC_SAC(PlayState* play, CollisionCheckContext* colChkCtx, 
             osSyncPrintf("CollisionCheck_setOC_SAC():全データ数より大きいところに登録しようとしている。\n");
             return -1;
         }
-        //! @bug Should be colOC
-        colChkCtx->colAT[index] = collider;
+        // SOH [Unbound] vanilla wrote colAT here (a decomp-noted bug), which is out of bounds now that each table
+        // has its own size
+        colChkCtx->colOC[index] = collider;
     } else {
-        if (!(colChkCtx->colOCCount < COLLISION_CHECK_OC_MAX)) {
-            // "Index exceeded and cannot add more"
-            osSyncPrintf("CollisionCheck_setOC():インデックスがオーバして追加不能\n");
-            return -1;
-        }
-        index = colChkCtx->colOCCount;
-        colChkCtx->colOC[colChkCtx->colOCCount++] = collider;
+        index = CollisionCheck_Append(&colChkCtx->colOC, &colChkCtx->colOCCount, &colChkCtx->colOCMax, collider);
     }
     return index;
 }
