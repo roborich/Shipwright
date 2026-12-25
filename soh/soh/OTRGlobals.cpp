@@ -612,7 +612,6 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
                 args.erase(args.begin());
                 extract = Extractor();
                 if (extract.RunFileStandalone(file)) {
-                    bool doExtract = true;
                     std::string archive = (extract.IsMasterQuest() ? "oot-mq.o2r" : "oot.o2r");
                     if (std::filesystem::exists(Ship::Context::GetAppDirectoryPath(appShortName) + "/" + archive)) {
                         std::string msg = "Archive for current ROM, " + archive + ", already exists.\nExtract again?";
@@ -633,7 +632,6 @@ void OTRGlobals::RunExtract(int argc, char* argv[]) {
                         });
                     }
                 } else {
-                    bool open = true;
                     std::string msg = "File\n" + std::string(file) + "\nis not a ROM or does not match supported ROMs.";
                     SohGui::RegisterPopup("SoH ROM Error", msg.c_str());
                 }
@@ -942,6 +940,8 @@ void OTRGlobals::Initialize() {
                                     "Text", static_cast<uint32_t>(SOH::ResourceType::SOH_Text), 0);
     loader->RegisterResourceFactory(std::make_shared<SOH::ResourceFactoryXMLTextV0>(), RESOURCE_FORMAT_XML, "Text",
                                     static_cast<uint32_t>(SOH::ResourceType::SOH_Text), 0);
+    loader->RegisterResourceFactory(std::make_shared<SOH::ResourceFactoryXMLTextV1>(), RESOURCE_FORMAT_XML, "Text",
+                                    static_cast<uint32_t>(SOH::ResourceType::SOH_Text), 1);
     loader->RegisterResourceFactory(std::make_shared<SOH::ResourceFactoryBinaryAudioSampleV2>(), RESOURCE_FORMAT_BINARY,
                                     "AudioSample", static_cast<uint32_t>(SOH::ResourceType::SOH_AudioSample), 2);
 
@@ -1407,7 +1407,6 @@ std::unordered_map<ItemID, GetItemID> ItemIDtoGetItemIDMap{
     { ITEM_STICK_UPGRADE_30, GI_STICK_UPGRADE_30 },
     { ITEM_STONE_OF_AGONY, GI_STONE_OF_AGONY },
     { ITEM_SWORD_BGS, GI_SWORD_BGS },
-    { ITEM_SWORD_BGS, GI_SWORD_KNIFE },
     { ITEM_SWORD_BROKEN, GI_SWORD_BROKEN },
     { ITEM_SWORD_KOKIRI, GI_SWORD_KOKIRI },
     { ITEM_TUNIC_GORON, GI_TUNIC_GORON },
@@ -1494,7 +1493,6 @@ OTRVersion ReadPortVersionFromOTR(std::string otrPath) {
 // Checks the program version stored in the otr and compares the major value to soh
 // For Windows/Mac/Linux if the version doesn't match, offer to
 OTRVersion DetectOTRVersion(std::string fileName, bool isMQ) {
-    bool isOtrOld = false;
     std::string otrPath = Ship::Context::LocateFileAcrossAppDirs(fileName, appShortName);
 
     // Doesn't exist so nothing to do here
@@ -1896,6 +1894,10 @@ extern "C" void Graph_ProcessGfxCommands(Gfx* commands) {
          OTRGlobals::Instance->context->lastScancode = -1;*/
 }
 
+extern "C" int32_t GfxGetCurrentGameTick() {
+    return gPlayState != nullptr ? static_cast<int32_t>(gPlayState->gameplayFrames) : 0;
+}
+
 extern "C" void OTRGetPixelDepthPrepare(float x, float y) {
     auto wnd = std::dynamic_pointer_cast<Fast::Fast3dWindow>(Ship::Context::GetRawInstance()->GetWindow());
     if (wnd == nullptr) {
@@ -1992,7 +1994,6 @@ std::wstring StringToU16(const std::string& s) {
     while (i < s.size()) {
         unsigned long uni = '\1'; // skipped unless a valid encoding is matched below
         size_t nbytes = 0;
-        bool error = false;
         unsigned char c = s[i++];
         if (c < 0x80) { // ascii
             uni = c;
@@ -2568,5 +2569,4 @@ bool SoH_HandleConfigDrop(char* filePath) {
         gui->GetGameOverlay()->TextDrawNotification(30.0f, true, "Failed to load config file");
         return false;
     }
-    return false;
 }

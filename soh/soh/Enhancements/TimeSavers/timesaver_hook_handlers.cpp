@@ -381,7 +381,7 @@ void TimeSaverOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_li
                             CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipCutscene.GlitchAiding"), 0)) {
                             break;
                         }
-                        EnBox* boxActor = (EnBox*)actor;
+
                         *should = false;
                         RateLimitedSuccessChime();
                         break;
@@ -567,7 +567,6 @@ void TimeSaverOnVanillaBehaviorHandler(GIVanillaBehavior id, bool* should, va_li
         case VB_OWL_INTERACTION: {
             if (CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SkipOwlInteractions"), IS_RANDO) && *should) {
                 EnOwl* enOwl = va_arg(args, EnOwl*);
-                s32 owlType = (enOwl->actor.params & 0xFC0) >> 6;
 
                 if (((enOwl->actor.params & 0xFC0) >> 6) == 1) {
                     Flags_SetEventChkInf(EVENTCHKINF_SPOKE_TO_KAEPORA_BY_LOST_WOODS);
@@ -1011,7 +1010,7 @@ void TimeSaverOnActorInitHandler(void* actorRef) {
     }
 
     if (actor->id == ACTOR_EN_OWL && gPlayState->sceneNum == SCENE_ZORAS_RIVER &&
-        CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SleepingWaterfall"), 0) == 2) {
+        CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SleeplessWaterfall"), 0) == 2) {
         Actor_Kill(actor);
     }
 
@@ -1049,9 +1048,9 @@ void TimeSaverOnActorInitHandler(void* actorRef) {
                     return;
                 }
 
-                bool shouldKeepOpen = RAND_GET_OPTION(RSK_SLEEPING_WATERFALL) && IS_RANDO;
+                bool shouldKeepOpen = RAND_GET_OPTION(RSK_SLEEPLESS_WATERFALL) && IS_RANDO;
                 if (!shouldKeepOpen) {
-                    int enhancement = CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SleepingWaterfall"), 0);
+                    int enhancement = CVarGetInteger(CVAR_ENHANCEMENT("TimeSavers.SleeplessWaterfall"), 0);
                     shouldKeepOpen =
                         (enhancement == 2 &&
                          ((CHECK_QUEST_ITEM(QUEST_SONG_LULLABY) && (INV_CONTENT(ITEM_OCARINA_TIME) != ITEM_NONE)))) ||

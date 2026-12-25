@@ -39,6 +39,20 @@ std::vector<std::string> MultiVecOpts(const std::vector<std::vector<std::string>
 }
 
 void Settings::HandleShopsanityPriceUI() {
+    if (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF) == RO_SHOPSANITY_OFF) {
+        mOptions[RSK_SHOPSANITY].AddFlag(IMFLAG_SEPARATOR_BOTTOM);
+        mOptions[RSK_SHOPSANITY_PRICES].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_AFFORDABLE].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_FIXED_PRICE].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_RANGE_1].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_RANGE_2].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_NO_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_CHILD_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_ADULT_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_GIANT_WALLET_WEIGHT].Hide();
+        mOptions[RSK_SHOPSANITY_PRICES_TYCOON_WALLET_WEIGHT].Hide();
+        return;
+    }
     bool isTycoon = CVarGetInteger(CVAR_RANDOMIZER_SETTING("IncludeTycoonWallet"), RO_GENERIC_OFF);
     mOptions[RSK_SHOPSANITY].RemoveFlag(IMFLAG_SEPARATOR_BOTTOM);
     mOptions[RSK_SHOPSANITY_PRICES].Unhide();
@@ -191,7 +205,7 @@ void Settings::CreateOptions() {
         HandleStartingAgeUI();
     });
     OPT_U8(RSK_ZORAS_FOUNTAIN, {"Closed", "Closed as child", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ZorasFountain"));
-    OPT_U8(RSK_SLEEPING_WATERFALL, {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleepingWaterfall"));
+    OPT_U8(RSK_SLEEPLESS_WATERFALL, {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("SleeplessWaterfall"));
     OPT_U8(RSK_JABU_OPEN, {"Closed", "Open"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("JabuJabu"));
     OPT_BOOL(RSK_LOCK_OVERWORLD_DOORS, CVAR_RANDOMIZER_SETTING("LockOverworldDoors"));
     OPT_U8(RSK_GERUDO_FORTRESS, {"Normal", "Fast", "Free"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("FortressCarpenters"));
@@ -598,32 +612,12 @@ void Settings::CreateOptions() {
     OPT_U8(RSK_SHUFFLE_SONGS, {"Off", "Song Locations", "Dungeon Rewards", "Anywhere"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShuffleSongs"), WIDGET_CVAR_COMBOBOX, RO_SONG_SHUFFLE_SONG_LOCATIONS);
     OPT_U8(RSK_SHOPSANITY, {"Off", "Specific Count", "Random"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("Shopsanity"), WIDGET_CVAR_COMBOBOX, RO_SHOPSANITY_OFF);
     OPT_CALLBACK(RSK_SHOPSANITY, {
-        // Hide shopsanity prices if shopsanity is off or zero
-        switch (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF)) {
-            case RO_SHOPSANITY_OFF:
-                mOptions[RSK_SHOPSANITY].AddFlag(IMFLAG_SEPARATOR_BOTTOM);
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_AFFORDABLE].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_FIXED_PRICE].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_RANGE_1].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_RANGE_2].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_NO_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_CHILD_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_ADULT_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_GIANT_WALLET_WEIGHT].Hide();
-                mOptions[RSK_SHOPSANITY_PRICES_TYCOON_WALLET_WEIGHT].Hide();
-                break;
-            case RO_SHOPSANITY_SPECIFIC_COUNT:
-                mOptions[RSK_SHOPSANITY_COUNT].Unhide();
-                HandleShopsanityPriceUI();
-                break;
-            case RO_SHOPSANITY_RANDOM:
-                mOptions[RSK_SHOPSANITY_COUNT].Hide();
-                HandleShopsanityPriceUI();
-                break;
+        if (CVarGetInteger(CVAR_RANDOMIZER_SETTING("Shopsanity"), RO_SHOPSANITY_OFF) == RO_SHOPSANITY_SPECIFIC_COUNT) {
+            mOptions[RSK_SHOPSANITY_COUNT].Unhide();
+        } else {
+            mOptions[RSK_SHOPSANITY_COUNT].Hide();
         }
+        HandleShopsanityPriceUI();
     });
     OPT_U8(RSK_SHOPSANITY_COUNT, {NumOpts(0, 8)}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShopsanityCount"), WIDGET_CVAR_SLIDER_INT, 0, false, nullptr, IMFLAG_NONE);
     OPT_U8(RSK_SHOPSANITY_PRICES, {"Vanilla", "Cheap Balanced", "Balanced", "Fixed", "Range", "Set By Wallet"}, OptionCategory::Setting, CVAR_RANDOMIZER_SETTING("ShopsanityPrices"), WIDGET_CVAR_COMBOBOX, RO_PRICE_VANILLA, false, nullptr, IMFLAG_NONE);
@@ -1934,7 +1928,7 @@ void Settings::CreateOptions() {
                                   &mOptions[RSK_FOREST],
                                   &mOptions[RSK_DOOR_OF_TIME],
                                   &mOptions[RSK_ZORAS_FOUNTAIN],
-                                  &mOptions[RSK_SLEEPING_WATERFALL],
+                                  &mOptions[RSK_SLEEPLESS_WATERFALL],
                                   &mOptions[RSK_JABU_OPEN],
                                   &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                   &mOptions[RSK_GERUDO_FORTRESS],
@@ -2186,7 +2180,7 @@ void Settings::CreateOptions() {
                                                                &mOptions[RSK_FOREST],
                                                                &mOptions[RSK_DOOR_OF_TIME],
                                                                &mOptions[RSK_ZORAS_FOUNTAIN],
-                                                               &mOptions[RSK_SLEEPING_WATERFALL],
+                                                               &mOptions[RSK_SLEEPLESS_WATERFALL],
                                                                &mOptions[RSK_JABU_OPEN],
                                                                &mOptions[RSK_LOCK_OVERWORLD_DOORS],
                                                                &mOptions[RSK_GERUDO_FORTRESS],
